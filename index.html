@@ -1,0 +1,181 @@
+<title>KickSo Actielijst Johan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: werkweek-planbord — samenvatting bovenaan, daarna één kolom per plandag, taken als afvinkbare regels */
+:root{
+  --bg:#f7f5f4; --surface:#ffffff; --fg:#231f20; --muted:#6d6462; --line:#e6e0de;
+  --accent:#e2453f; --accent-soft:#fde9e8;
+  --ok:#1f8a5b; --ok-soft:#e3f4ec; --warn:#b26a00; --warn-soft:#fdf1dd; --crit:#c0322c; --crit-soft:#fbe4e2;
+  --f-display:"Quicksand",system-ui,sans-serif; --f-body:"Inter",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#161314; --surface:#211d1e; --fg:#f2eeed; --muted:#a8a09e; --line:#352f30;
+  --accent:#ff6b63; --accent-soft:#3a2120; --ok:#4fc38f; --ok-soft:#173026; --warn:#f0a63a; --warn-soft:#352812; --crit:#ff7a72; --crit-soft:#3d1e1c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#161314; --surface:#211d1e; --fg:#f2eeed; --muted:#a8a09e; --line:#352f30;
+  --accent:#ff6b63; --accent-soft:#3a2120; --ok:#4fc38f; --ok-soft:#173026; --warn:#f0a63a; --warn-soft:#352812; --crit:#ff7a72; --crit-soft:#3d1e1c; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:980px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:grid;gap:18px}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,4vw,34px);margin:0;text-wrap:balance}
+h1 span{color:var(--accent)}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:2px}
+.stat b{font-family:var(--f-display);font-size:26px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:12.5px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{font:500 13px var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 12px;border-radius:99px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip:focus-visible,.task input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{font-size:13px;color:var(--muted);min-height:1.2em}
+.day{margin-top:30px;display:grid;gap:10px}
+.day h2{font-family:var(--f-display);font-size:19px;margin:0;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.day h2 .count{font:500 12px var(--f-mono);color:var(--muted)}
+.day .agenda{font-size:12.5px;color:var(--muted);margin:-4px 0 2px}
+.list{display:grid;gap:8px}
+.task{display:grid;grid-template-columns:auto 1fr;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;border-left:4px solid var(--line)}
+.task[data-prio="hoog"]{border-left-color:var(--crit)}
+.task[data-prio="middel"]{border-left-color:var(--warn)}
+.task[data-prio="laag"]{border-left-color:var(--line)}
+.task input{width:20px;height:20px;margin-top:2px;accent-color:var(--ok);cursor:pointer}
+.task .body{min-width:0;display:grid;gap:6px}
+.task .title{font-weight:600}
+.task.done{opacity:.55}
+.task.done .title{text-decoration:line-through}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{font:500 11.5px var(--f-mono);padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+.pill.dl{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.late{background:var(--crit-soft);color:var(--crit);border-color:transparent}
+.pill.cat{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.concept{font-size:13px;font-weight:500;color:var(--ok);background:var(--ok-soft);border-radius:6px;padding:4px 8px;justify-self:start}
+.steps{margin:0;padding-left:18px;color:var(--fg);font-size:14px}
+.steps li{margin:2px 0}
+.ctx{font-size:13px;color:var(--muted)}
+.donewhen{font:500 11.5px var(--f-mono);color:var(--ok)}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:22px;color:var(--muted);text-align:center}
+footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">KickSo · stand inbox 24 nov 2026 · herpland 26 nov · webinar maandagochtend</div>
+    <h1>Actielijst <span>Johan</span></h1>
+    <div class="summary">
+      <div class="stat"><b id="s-open">–</b><small>open acties</small></div>
+      <div class="stat"><b id="s-hoog">–</b><small>hoge prioriteit</small></div>
+      <div class="stat"><b id="s-late">–</b><small>deadline verstreken</small></div>
+      <div class="stat"><b id="s-done">–</b><small>afgevinkt</small><div class="bar" aria-hidden="true"><i id="s-bar"></i></div></div>
+    </div>
+    <div class="filters" role="group" aria-label="Filter">
+      <button class="chip" data-f="open" aria-pressed="true" id="f-open">Open</button>
+      <button class="chip" data-f="hoog" aria-pressed="false" id="f-hoog">Alleen hoog</button>
+      <button class="chip" data-f="alles" aria-pressed="false" id="f-alles">Alles incl. afgevinkt</button>
+    </div>
+    <div class="status" id="status" aria-live="polite">Acties laden…</div>
+  </header>
+  <main id="board">
+    <div class="empty" id="empty">Hier verschijnen je acties per plandag zodra de lijst geladen is. Vink een actie af en hij blijft afgevinkt, ook voor Claude.</div>
+  </main>
+  <footer>Bron: KickSo-mailbox (inbox, verzonden items) en agenda. Afvinken wordt opgeslagen; Claude leest de stand terug bij jullie afrondsessie.</footer>
+</div>
+
+<script>
+const DAYS=[
+ {k:"2026-11-25",l:"Woensdag 25 nov · snelle afhandelingen en finance",a:"Vaste afspraken: KickStart 9:30 · Terugblik/vooruitblik KickSo OS 11:00–12:30 · Lunch 12:30–14:00 · BOM 4 15:30–17:00"},
+ {k:"2026-11-26",l:"Donderdag 26 nov · vanavond: uren en agio naar Özkan",a:"Vaste afspraken: Stand-up Performative 9:00 · BOM 5 10:00–11:30 · Webinar voorbereiden met Ferdi 13:00–15:00 · Overdracht klanten 15:30–16:30"},
+ {k:"2026-11-27",l:"Vrijdag 27 nov · alleen wat vóór maandag moet",a:"Vaste afspraken: KickStart 9:30 · BOM vrijdagmiddag 15:00–16:00"},
+ {k:"2026-11-30",l:"Maandag 30 nov · webinar",a:"Ochtend: webinar. Week start Performative 9:00 en BOM 6 10:00 botsen daarmee: verplaatsen. Middag vrij gehouden. Weekbespreking Ferdi 16:00"},
+ {k:"2026-12-01",l:"Dinsdag 1 dec · Working Remotely",a:"Vaste afspraken: KickStart 9:30"},
+ {k:"2026-12-02",l:"Woensdag 2 dec · Boels",a:"Vaste afspraken: NED jaarplannen 10:00 · Boels contract 11:30"},
+ {k:"2026-12-03",l:"Donderdag 3 dec · partners",a:"Vaste afspraken: Stand-up Performative 9:00 · Pa van Gool 17:00"},
+ {k:"2026-12-04",l:"Vrijdag 4 dec · restjes en afronden",a:"Vaste afspraken: Johan x Haske 11:00 · BOM vrijdagmiddag 15:00"},
+ {k:"later",l:"Later / bij gelegenheid",a:""},
+ {k:"wacht",l:"Wacht op anderen",a:"Geen actie van jou nodig tot er reactie komt; wel even checken in de genoemde meeting."}
+];
+const PR={hoog:0,middel:1,laag:2};
+const TODAY=(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")})();
+let tasks=[], filter="open", db=null, loaded=false;
+
+function el(t,c,txt){const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+function fmt(d){if(!d)return"";const [y,m,dd]=d.split("-");const mn=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"][+m-1];return +dd+" "+mn}
+
+function render(){
+  const board=document.getElementById("board");
+  const open=tasks.filter(t=>!t.done);
+  document.getElementById("s-open").textContent=open.length;
+  document.getElementById("s-hoog").textContent=open.filter(t=>t.prio==="hoog").length;
+  document.getElementById("s-late").textContent=open.filter(t=>t.deadline&&t.deadline<TODAY).length;
+  const d=tasks.length-open.length;
+  document.getElementById("s-done").textContent=d+" / "+tasks.length;
+  document.getElementById("s-bar").style.width=tasks.length?(100*d/tasks.length)+"%":"0";
+  board.replaceChildren();
+  if(!tasks.length){const e=el("div","empty",loaded?"Nog geen acties opgeslagen. Vraag Claude om de lijst te vullen.":"Acties laden…");board.append(e);return}
+  let shown=0;
+  for(const day of DAYS){
+    let list=tasks.filter(t=>(t.dag||"later")===day.k);
+    if(filter==="open")list=list.filter(t=>!t.done);
+    if(filter==="hoog")list=list.filter(t=>!t.done&&t.prio==="hoog");
+    if(!list.length)continue;
+    list.sort((a,b)=>(a.done-b.done)||(PR[a.prio]-PR[b.prio])||((a.volgorde||0)-(b.volgorde||0)));
+    const sec=el("section","day");
+    const h=el("h2",null,day.l);h.append(el("span","count",list.filter(t=>!t.done).length+" open"));
+    sec.append(h);
+    if(day.a)sec.append(el("p","agenda",day.a));
+    const ul=el("div","list");
+    for(const t of list){ul.append(card(t));shown++}
+    sec.append(ul);board.append(sec);
+  }
+  if(!shown)board.append(el("div","empty",filter==="open"?"Alles afgevinkt. Goed bezig.":"Geen acties in dit filter."));
+}
+
+function card(t){
+  const c=el("article","task"+(t.done?" done":""));c.dataset.prio=t.prio||"laag";
+  const cb=document.createElement("input");cb.type="checkbox";cb.id="t-"+t.id;cb.checked=!!t.done;
+  cb.setAttribute("aria-label","Afvinken: "+t.titel);
+  cb.addEventListener("change",()=>toggle(t,cb.checked,cb));
+  const b=el("div","body");
+  const lab=el("label","title",t.titel);lab.htmlFor=cb.id;b.append(lab);
+  const m=el("div","meta");
+  if(t.categorie)m.append(el("span","pill cat",t.categorie));
+  if(t.deadline){const late=!t.done&&t.deadline<TODAY;m.append(el("span","pill "+(late?"late":"dl"),(late?"te laat · ":"deadline ")+fmt(t.deadline)))}
+  if(t.wie)m.append(el("span","pill","met "+t.wie));
+  if(t.duur)m.append(el("span","pill","± "+t.duur));
+  b.append(m);
+  if(Array.isArray(t.stappen)&&t.stappen.length){const ol=el("ul","steps");for(const s of t.stappen)ol.append(el("li",null,s));b.append(ol)}
+  if(t.concept&&!t.done)b.append(el("div","concept","✉ "+t.concept+" (Outlook > Concepten)"));
+  if(t.bron)b.append(el("div","ctx","Bron: "+t.bron));
+  if(t.done&&t.doneAt)b.append(el("div","donewhen","✓ afgevinkt "+new Date(t.doneAt).toLocaleString("nl-NL",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+  c.append(cb,b);return c;
+}
+
+async function toggle(t,v,cb){
+  const prev=t.done;t.done=v;t.doneAt=v?new Date().toISOString():null;render();
+  if(!db){setStatus("Opslaan lukt hier niet (niet ingelogd of geen schrijfrechten). Je vinkje blijft alleen in dit venster staan.");return}
+  try{await db.doc("tasks/"+t.id).update({done:v,doneAt:t.doneAt})}
+  catch(e){t.done=prev;render();setStatus("Afvinken niet opgeslagen: "+(e&&e.message?e.message:"onbekende fout")+". Probeer het opnieuw.")}
+}
+function setStatus(s){document.getElementById("status").textContent=s}
+
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+  filter=b.dataset.f;document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));render();
+}));
+
+(async()=>{
+  render();
+  db=await (window.claude?.use?.("db")??null);
+  if(!db){loaded=true;setStatus("Log in op claude.ai om je actielijst te zien en af te vinken.");render();return}
+  const timer=setTimeout(()=>setStatus("De lijst is nog niet bereikbaar; even geduld of herlaad later."),10000);
+  db.collection("tasks").onSnapshot(snap=>{
+    tasks=snap.docs.map(d=>({id:d.id,...d.data()}));
+    loaded=true;
+    if(!snap.metadata.fromCache){clearTimeout(timer);setStatus("")}
+    render();
+  },err=>{clearTimeout(timer);loaded=true;setStatus("Lijst laden mislukt ("+(err&&err.code||"fout")+").");render()});
+})();
+</script>
