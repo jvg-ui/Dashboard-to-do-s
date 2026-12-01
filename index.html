@@ -424,6 +424,13 @@ function renderFin(){
     box.append(section("Belastingpot vanaf "+vanaf,"Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing. Telt vanaf "+vanaf+": de btw over Q4 (okt–dec) moet eind januari betaald worden.",
       tableEl(["Maand","Ontvangen incl. btw","Apart zetten"],last.map(r=>[r.maand,eur0(+r.ontvangen),eur0(Math.round(+r.ontvangen*pct))]),[1,2],["Totaal",eur0(last.reduce((s,r)=>s+(+r.ontvangen||0),0)),eur0(last.reduce((s,r)=>s+Math.round((+r.ontvangen||0)*pct),0))])));
   }
+  const hr=fin.hires2027;
+  if(hr&&Array.isArray(hr.rows)&&hr.rows.length){
+    const tot=hr.rows.reduce((s,r)=>s+(+r.totaal||0),0);
+    box.append(section("Hires 2027","Wie, wanneer en wat het kost in 2027. Totaal "+eur0(tot)+".",
+      tableEl(["Rol","Start","Kosten per maand","Maanden in 2027","Kosten 2027"],hr.rows.map(r=>[r.rol,r.start,eur0(+r.kosten),String(r.maanden),eur0(+r.totaal)]),[2,3,4],["Totaal","","","",eur0(tot)]),
+      ...(hr.toelichting?[el("p","sub",hr.toelichting)]:[])));
+  }
   const md=fin.model2027;
   if(md&&Array.isArray(md.scenarios)&&md.scenarios.length){
     const sel=Math.min(window.__scen||1,md.scenarios.length-1);
