@@ -441,7 +441,7 @@ function renderFin(){
     const kids=[barsEl(k27.rows,"maand","uitgaven")];
     if(Array.isArray(k27.posten)&&k27.posten.length)kids.push(tableEl(["Post","Per maand","Toelichting"],k27.posten.map(r=>[r.post,eur0(+r.permaand),r.toelichting||""]),[1]));
     if(k27.toelichting)kids.push(el("p","sub",k27.toelichting));
-    box.append(section("Kosten 2027 (Tims cashflowprognose)","Totale uitgaven per maand, cash. Totaal 2027: "+eur0(tot)+".",...kids));
+    box.append(section(k27.titel||"Kosten 2027",(k27.sub||"Uitgaven per maand.")+" Totaal 2027: "+eur0(tot)+".",...kids));
   }
   const sc=fin.scenarios2027;
   if(sc&&Array.isArray(sc.cols)&&Array.isArray(sc.rows)){
