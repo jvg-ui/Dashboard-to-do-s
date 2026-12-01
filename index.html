@@ -417,9 +417,11 @@ function renderFin(){
   const om=fin.omzet2026&&fin.omzet2026.rows||[];
   if(om.length){
     const pct=fin.belastingpot&&typeof fin.belastingpot.pct==="number"?fin.belastingpot.pct:0.25;
-    const last=om.slice(-3);
+    const MNS=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+    const vanaf=fin.belastingpot&&fin.belastingpot.vanaf||"okt";
+    const last=om.filter(r=>MNS.indexOf(r.maand)>=MNS.indexOf(vanaf));
     box.append(section("Ontvangen van klanten in 2026","Per maand incl. btw, uit het bankafschrift van KickSo t/m 29 nov. Betalingen, geen gefactureerde omzet. Totaal "+eur0(om.reduce((s,r)=>s+(+r.ontvangen||0),0))+".",barsEl(om,"maand","ontvangen")));
-    box.append(section("Belastingpot","Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing.",
+    box.append(section("Belastingpot vanaf "+vanaf,"Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing. Telt vanaf "+vanaf+": de btw over Q4 (okt–dec) moet eind januari betaald worden.",
       tableEl(["Maand","Ontvangen incl. btw","Apart zetten"],last.map(r=>[r.maand,eur0(+r.ontvangen),eur0(Math.round(+r.ontvangen*pct))]),[1,2],["Totaal",eur0(last.reduce((s,r)=>s+(+r.ontvangen||0),0)),eur0(last.reduce((s,r)=>s+Math.round((+r.ontvangen||0)*pct),0))])));
   }
   const dl=fin.doel2027&&fin.doel2027.rows||[];
