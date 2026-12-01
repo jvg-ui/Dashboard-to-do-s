@@ -424,6 +424,21 @@ function renderFin(){
     box.append(section("Belastingpot vanaf "+vanaf,"Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing. Telt vanaf "+vanaf+": de btw over Q4 (okt–dec) moet eind januari betaald worden.",
       tableEl(["Maand","Ontvangen incl. btw","Apart zetten"],last.map(r=>[r.maand,eur0(+r.ontvangen),eur0(Math.round(+r.ontvangen*pct))]),[1,2],["Totaal",eur0(last.reduce((s,r)=>s+(+r.ontvangen||0),0)),eur0(last.reduce((s,r)=>s+Math.round((+r.ontvangen||0)*pct),0))])));
   }
+  const k27=fin.kosten2027;
+  if(k27&&Array.isArray(k27.rows)&&k27.rows.length){
+    const tot=k27.rows.reduce((s,r)=>s+(+r.uitgaven||0),0);
+    const kids=[barsEl(k27.rows,"maand","uitgaven")];
+    if(Array.isArray(k27.posten)&&k27.posten.length)kids.push(tableEl(["Post","Per maand","Toelichting"],k27.posten.map(r=>[r.post,eur0(+r.permaand),r.toelichting||""]),[1]));
+    if(k27.toelichting)kids.push(el("p","sub",k27.toelichting));
+    box.append(section("Kosten 2027 (Tims cashflowprognose)","Totale uitgaven per maand, cash. Totaal 2027: "+eur0(tot)+".",...kids));
+  }
+  const sc=fin.scenarios2027;
+  if(sc&&Array.isArray(sc.cols)&&Array.isArray(sc.rows)){
+    const kids=[tableEl(["Per maand vanaf jan 2027"].concat(sc.cols),sc.rows.map(r=>[r.label].concat(r.values.map(v=>typeof v==="number"?eur0(v):v))),sc.cols.map((_,i)=>i+1))];
+    if(sc.toelichting)kids.push(el("p","sub",sc.toelichting));
+    box.append(section("Verwacht resultaat 2027 per omzetscenario","Uit het scenariomodel betaalplan (door Tim aangevuld, 4 nov). Omzet incl. btw per maand.",...kids));
+  }
+  if(fin.salaris2027&&fin.salaris2027.tekst)box.append(section("Salarisverhoging 2027",null,el("p","sub",fin.salaris2027.tekst)));
   const dl=fin.doel2027&&fin.doel2027.rows||[];
   if(dl.length)box.append(section("Omzetdoel 2027","Per maand excl. btw: huidige klanten plus vier webinarklanten per maand, zonder opzeggingen. Totaal "+eur0(dl.reduce((s,r)=>s+(+r.doel||0),0))+".",barsEl(dl,"maand","doel",true)));
   const pv=fin.prive2027&&fin.prive2027.rows||[];
