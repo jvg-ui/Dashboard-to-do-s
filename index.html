@@ -133,6 +133,7 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
       <button class="tab" role="tab" id="tab-betalingen" aria-selected="false" aria-controls="view-betalingen">Betaalschema</button>
       <button class="tab" role="tab" id="tab-financien" aria-selected="false" aria-controls="view-financien">Financiën</button>
       <button class="tab" role="tab" id="tab-dossiers" aria-selected="false" aria-controls="view-dossiers">Dossiers</button>
+      <button class="tab" role="tab" id="tab-prive" aria-selected="false" aria-controls="view-prive">Privé</button>
     </div>
     <div id="view-acties-head">
     <div class="summary">
@@ -209,6 +210,30 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
       </form>
     </details>
     <div class="fin" id="fin"><div class="empty">Financieel overzicht laden…</div></div></main>
+  <main id="view-prive" hidden>
+    <div class="filters" style="margin-top:18px" role="group" aria-label="Maand">
+      <label class="chip" for="pv-maand">Maand <input id="pv-maand" type="month" style="border:0;background:transparent;font:inherit;color:inherit"></label>
+    </div>
+    <details class="add" id="pv-import" style="margin-top:10px">
+      <summary>＋ Bankexport inladen (CSV)</summary>
+      <form id="pv-form" autocomplete="off">
+        <label class="full">CSV-bestand van je bank (Rabobank, ING, ABN, bunq)<input id="pv-file" type="file" accept=".csv,text/csv"></label>
+        <div class="full ctx">Alleen afschrijvingen tellen mee. Elke transactie krijgt automatisch een budgetpost; die kun je per regel aanpassen. Je transacties zijn alleen voor jou zichtbaar.</div>
+        <div class="full"><button class="btn" type="submit" id="pv-imp">Inladen</button></div>
+      </form>
+    </details>
+    <details class="add" id="pv-add">
+      <summary>＋ Uitgave toevoegen</summary>
+      <form id="pv-addform" autocomplete="off">
+        <label>Bedrag (€)<input id="pa-bedrag" type="number" step="0.01" min="0" inputmode="decimal" required></label>
+        <label>Datum<input id="pa-datum" type="date" required></label>
+        <label>Post<select id="pa-post"></select></label>
+        <label class="full">Omschrijving<input id="pa-oms" maxlength="80"></label>
+        <div class="full"><button class="btn" type="submit" id="pa-submit">Toevoegen</button></div>
+      </form>
+    </details>
+    <div class="fin" id="pv"><div class="empty">Privébudget laden…</div></div>
+  </main>
   <main id="view-dossiers" hidden><div class="dos" id="dos"><div class="empty">Dossiers laden…</div></div></main>
   <main id="view-betalingen" hidden><div class="paygrid" id="paygrid"></div></main>
   <main id="board">
@@ -561,19 +586,104 @@ document.getElementById("weekform").addEventListener("submit",async e=>{
 });
 (()=>{const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);document.getElementById("w-datum").value=iso(d)})();
 
+
+// ---------- Privé-uitgaven ----------
+let ptx=[], meId=null;
+const POSTEN=["Vaste lasten en gezin","Reizen en Spanje","Horeca en uitgaan","Onvoorzien en overig","Vervoer","Boodschappen en bezorgen","Achteraf betalen en creditcards","Winkelen"];
+const RULES=[
+ ["Boodschappen en bezorgen",/albert heijn|\bah\b|jumbo|lidl|aldi|\bplus\b|picnic|dirk|thuisbezorgd|uber ?eats|deliveroo|mercadona|carrefour|consum|flink|crisp/i],
+ ["Vervoer",/shell|\bbp\b|esso|tango|tinq|total|\bns\b|ov-?chip|uber(?! ?eats)|bolt|parkeer|q-park|yellowbrick|parkmobile|sixt|anwb|lease|tankstation|repsol|cepsa/i],
+ ["Reizen en Spanje",/booking|transavia|klm|ryanair|vueling|iberia|easyjet|airbnb|hotel|marriott|hilton|renfe|schiphol|\bes\b|espa[nñ]a|octopus energy|aena/i],
+ ["Horeca en uitgaan",/restaurant|caf[eé]|\bbar\b|brasserie|starbucks|mcdonald|burger|pizza|horeca|sevenrooms|eetcaf|lounge|club|bakkerij/i],
+ ["Achteraf betalen en creditcards",/klarna|afterpay|riverty|\bin3\b|american express|amex|icscards|international card|creditcard/i],
+ ["Winkelen",/bol\.com|amazon|zalando|coolblue|ikea|hema|mediamarkt|wehkamp|action|primark|h&m|zara|apple|decathlon|gamma|praxis|karwei/i],
+ ["Vaste lasten en gezin",/huur|hypotheek|eneco|vattenfall|essent|greenchoice|ziggo|kpn|odido|vodafone|t-mobile|verzekering|zorgverzeker|\bcz\b|zilveren kruis|\bvgz\b|menzis|school|kinderopvang|gemeente|waterschap|belastingdienst|netflix|spotify|disney|videoland|sportschool|basic-fit/i]];
+function guessPost(s){for(const [p,re] of RULES)if(re.test(s))return p;return "Onvoorzien en overig"}
+function parseAmount(s){s=String(s||"").trim().replace(/[€\s]/g,"");if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");return parseFloat(s)}
+function parseDate(s){s=String(s||"").trim();let m;
+  if(m=s.match(/^(\d{4})-?(\d{2})-?(\d{2})$/))return m[1]+"-"+m[2]+"-"+m[3];
+  if(m=s.match(/^(\d{2})[-\/.](\d{2})[-\/.](\d{4})$/))return m[3]+"-"+m[2]+"-"+m[1];return null}
+function splitCsv(line,d){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){cur+='"';i++}else q=!q}else if(c===d&&!q){out.push(cur);cur=""}else cur+=c}out.push(cur);return out}
+function parseBankCsv(text){
+  const lines=text.replace(/\r/g,"").split("\n").filter(l=>l.trim());if(lines.length<2)return [];
+  const d=(lines[0].split(";").length>lines[0].split(",").length)?";":",";
+  const H=splitCsv(lines[0],d).map(h=>h.trim().toLowerCase());
+  const find=(...ns)=>H.findIndex(h=>ns.some(n=>h===n||h.includes(n)));
+  const iD=find("datum","date","boekdatum","transactiedatum"),iA=find("bedrag","amount","bedrag (eur)"),iAf=find("af bij","af/bij","debit/credit");
+  const iN=find("naam tegenpartij","naam / omschrijving","naam","tegenpartij","description","counterparty");
+  const iO=[find("omschrijving-1","omschrijving","mededelingen","description"),find("omschrijving-2")].filter(i=>i>=0);
+  if(iD<0||iA<0)throw new Error("Kolommen 'datum' en 'bedrag' niet gevonden.");
+  const res=[];
+  for(const l of lines.slice(1)){const c=splitCsv(l,d);const dt=parseDate(c[iD]);let a=parseAmount(c[iA]);if(!dt||!isFinite(a))continue;
+    if(iAf>=0){const ab=String(c[iAf]).toLowerCase();if(ab.startsWith("af")||ab.startsWith("d"))a=-Math.abs(a);else a=Math.abs(a)}
+    if(a>=0)continue;
+    const oms=[...new Set([iN>=0?c[iN]:"",...iO.map(i=>c[i])].map(x=>String(x||"").trim()).filter(Boolean))].join(" · ").replace(/\s+/g," ").trim().slice(0,140);
+    res.push({datum:dt,bedrag:Math.round(-a*100)/100,omschrijving:oms,post:guessPost(oms)})}
+  return res;
+}
+const txId=t=>"tx-"+(t.datum+"|"+t.bedrag+"|"+t.omschrijving).split("").reduce((h,c)=>((h<<5)-h+c.charCodeAt(0))|0,0).toString(36).replace("-","n");
+function pvMonth(){const v=document.getElementById("pv-maand").value;return /^\d{4}-\d{2}$/.test(v)?v:TODAY.slice(0,7)}
+function renderPrive(){
+  const box=document.getElementById("pv");if(!box)return;box.replaceChildren();
+  const bud=(fin.prive2027&&fin.prive2027.rows)||[];const budMap={};bud.forEach(r=>budMap[r.post]=+r.budget);const totBud=bud.reduce((s,r)=>s+(+r.budget||0),0);
+  const mk=pvMonth();const list=ptx.filter(t=>String(t.datum).startsWith(mk));
+  const [y,m]=mk.split("-").map(Number);const dim=new Date(y,m,0).getDate();const isCur=mk===TODAY.slice(0,7);const dag=isCur?+TODAY.slice(8,10):dim;const frac=dag/dim;
+  const spent=list.reduce((s,t)=>s+(+t.bedrag||0),0);const proj=isCur&&dag>0?spent/frac:spent;
+  const tiles=el("div","kpis");
+  const st=proj>totBud*1.05?"bad":proj>totBud?"warn":"ok";
+  tiles.append(kpi("Uitgegeven in "+mk,eur0(spent),st,"Budget "+eur0(totBud)+" · "+(isCur?"dag "+dag+" van "+dim:"hele maand"),isCur?"Op dit tempo eind van de maand: "+eur0(proj)+".":null));
+  tiles.append(kpi("Nog te besteden",eur0(totBud-spent),totBud-spent<0?"bad":"ok",isCur?"Per resterende dag: "+eur0(Math.max(0,totBud-spent)/Math.max(1,dim-dag)):"",null));
+  const sec=section("Privé-uitgaven per post",list.length?list.length+" afschrijvingen in deze maand.":"Nog geen uitgaven voor deze maand. Laad je bankexport in of voeg een uitgave toe.",tiles);
+  const rows=POSTEN.map(p=>{const s=list.filter(t=>t.post===p).reduce((a,t)=>a+(+t.bedrag||0),0);const b=budMap[p]||0;const pace=b*frac;return [p,eur0(s),eur0(b),b?Math.round(100*s/b)+"%":"–",s>b?"over budget":s>pace*1.1?"loopt voor":"op schema"]});
+  sec.append(tableEl(["Post","Uitgegeven","Budget","% van budget","Status"],rows,[1,2,3],["Totaal",eur0(spent),eur0(totBud),totBud?Math.round(100*spent/totBud)+"%":"–",""]));
+  box.append(sec);
+  if(list.length){
+    const tx=section("Transacties "+mk,"Klopt een post niet? Kies de juiste; dat wordt opgeslagen.");
+    const w=el("div","tblw"),tb=el("table","ftbl");const hr=el("tr");["Datum","Omschrijving","Bedrag","Post"].forEach((h,i)=>hr.append(el("th",i===2?"r":null,h)));const th=el("thead");th.append(hr);tb.append(th);const body=el("tbody");
+    for(const t of [...list].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)))){
+      const r=el("tr");r.append(el("td",null,fmt(t.datum)),el("td",null,t.omschrijving||""),el("td","r",eur0(+t.bedrag)));
+      const td=el("td");const s=document.createElement("select");s.setAttribute("aria-label","Post voor "+(t.omschrijving||"transactie"));POSTEN.forEach(p=>{const o=document.createElement("option");o.value=p;o.textContent=p;if(p===t.post)o.selected=true;s.append(o)});
+      s.addEventListener("change",async()=>{if(!db||!meId)return;try{await db.collection("data/users/"+meId).doc(t.id).update({post:s.value})}catch(e){setStatus("Niet opgeslagen: "+(e&&e.message||"fout"))}});
+      td.append(s);r.append(td);body.append(r)}
+    tb.append(body);w.append(tb);tx.append(w);box.append(tx);
+  }
+}
+async function saveTx(items){
+  if(!db||!meId){setStatus("Opslaan lukt alleen als je bent ingelogd.");return 0}
+  const have=new Set(ptx.map(t=>t.id));let n=0;
+  for(const it of items){const id=txId(it);if(have.has(id))continue;try{await db.collection("data/users/"+meId).doc(id).set({...it,soort:"tx",createdAt:new Date().toISOString()});n++}catch(e){setStatus("Opslaan gestopt: "+(e&&e.message||"fout"));break}}
+  return n;
+}
+document.getElementById("pv-maand").value=TODAY.slice(0,7);
+document.getElementById("pv-maand").addEventListener("change",renderPrive);
+document.getElementById("pa-datum").value=TODAY;
+(()=>{const s=document.getElementById("pa-post");POSTEN.forEach(p=>{const o=document.createElement("option");o.value=p;o.textContent=p;s.append(o)})})();
+document.getElementById("pv-form").addEventListener("submit",async e=>{
+  e.preventDefault();const f=document.getElementById("pv-file").files[0];if(!f){setStatus("Kies eerst een CSV-bestand.");return}
+  const btn=document.getElementById("pv-imp");btn.disabled=true;
+  try{const items=parseBankCsv(await f.text());setStatus(items.length+" afschrijvingen gevonden, opslaan…");const n=await saveTx(items);setStatus(n+" nieuwe afschrijvingen opgeslagen ("+(items.length-n)+" stonden er al).");document.getElementById("pv-form").reset()}
+  catch(err){setStatus("Inladen mislukt: "+(err&&err.message||"onbekend bestandsformaat"))}finally{btn.disabled=false}
+});
+document.getElementById("pv-addform").addEventListener("submit",async e=>{
+  e.preventDefault();const b=parseFloat(document.getElementById("pa-bedrag").value),d=document.getElementById("pa-datum").value;if(!isFinite(b)||!isDate(d))return;
+  const it={datum:d,bedrag:Math.round(b*100)/100,omschrijving:document.getElementById("pa-oms").value.trim()||"handmatig",post:document.getElementById("pa-post").value};
+  const n=await saveTx([it]);if(n){setStatus("Uitgave toegevoegd.");document.getElementById("pa-bedrag").value="";document.getElementById("pa-oms").value=""}
+});
+
 function showView(v){
-  const views=["acties","betalingen","financien","dossiers"];if(!views.includes(v))v="acties";
+  const views=["acties","betalingen","financien","dossiers","prive"];if(!views.includes(v))v="acties";
   for(const x of views)document.getElementById("tab-"+x).setAttribute("aria-selected",String(x===v));
   document.getElementById("view-acties-head").hidden=v!=="acties";document.getElementById("board").hidden=v!=="acties";
   document.getElementById("view-betalingen-head").hidden=v!=="betalingen";document.getElementById("view-betalingen").hidden=v!=="betalingen";
-  document.getElementById("view-financien").hidden=v!=="financien";document.getElementById("view-dossiers").hidden=v!=="dossiers";
+  document.getElementById("view-financien").hidden=v!=="financien";document.getElementById("view-prive").hidden=v!=="prive";document.getElementById("view-dossiers").hidden=v!=="dossiers";
   try{localStorage.setItem("cockpit-view",v)}catch(e){}
 }
 document.getElementById("tab-acties").addEventListener("click",()=>showView("acties"));
 document.getElementById("tab-betalingen").addEventListener("click",()=>showView("betalingen"));
 document.getElementById("tab-financien").addEventListener("click",()=>showView("financien"));
 document.getElementById("tab-dossiers").addEventListener("click",()=>showView("dossiers"));
-try{const h=location.hash.slice(1);showView(["betalingen","financien","dossiers"].includes(h)?h:(localStorage.getItem("cockpit-view")||"acties"))}catch(e){}
+document.getElementById("tab-prive").addEventListener("click",()=>showView("prive"));
+try{const h=location.hash.slice(1);showView(["betalingen","financien","dossiers","prive"].includes(h)?h:(localStorage.getItem("cockpit-view")||"acties"))}catch(e){}
 
 (async()=>{
   render();renderPays();renderFin();renderDos();
@@ -587,9 +697,11 @@ try{const h=location.hash.slice(1);showView(["betalingen","financien","dossiers"
     render();
   },err=>{clearTimeout(timer);loaded=true;setStatus("Lijst laden mislukt ("+(err&&err.code||"fout")+").");render()});
   db.collection("betalingen").onSnapshot(snap=>{pays=snap.docs.map(d=>({id:d.id,...d.data()}));renderPays()},err=>{setStatus("Betalingen laden mislukt ("+(err&&err.code||"fout")+").")});
-  db.collection("financien").onSnapshot(snap=>{fin={};for(const d of snap.docs)fin[d.id]=d.data();renderFin()},()=>{});
+  db.collection("financien").onSnapshot(snap=>{fin={};for(const d of snap.docs)fin[d.id]=d.data();renderFin();renderPrive()},()=>{});
   db.collection("dossiers").onSnapshot(snap=>{dossiers=snap.docs.map(d=>({id:d.id,...d.data()}));renderDos()},()=>{});
   db.collection("weekcijfers").onSnapshot(snap=>{weeks=snap.docs.map(d=>({id:d.id,...d.data()}));renderFin()},()=>{});
+  (async()=>{const user=await (window.claude?.use?.("user")??null);meId=user?await user.id():null;
+    if(meId)db.collection("data/users/"+meId).onSnapshot(snap=>{ptx=snap.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.soort==="tx");renderPrive()},()=>{});else renderPrive()})();
   db.collection("dagen").onSnapshot(snap=>{dagen={};for(const d of snap.docs)dagen[d.id]=d.data();render()},()=>{});
 })();
 </script>
