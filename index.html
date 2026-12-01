@@ -94,6 +94,27 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
 .pay .act{font-size:13.5px}
 .pill.adm{background:var(--bg);color:var(--muted)}
 .pill.paidp{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.fin{display:grid;gap:22px;margin-top:22px}
+.fin h2{font-family:var(--f-display);font-size:19px;margin:0 0 4px}
+.fin .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+.fcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.tblw{overflow-x:auto}
+.ftbl{border-collapse:collapse;width:100%;font-size:14px}
+.ftbl th{text-align:left;font-size:12px;color:var(--muted);font-weight:500;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
+.ftbl td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.ftbl .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ftbl tr.tot td{font-weight:600;border-bottom:0}
+.bars{display:grid;gap:6px}
+.barrow{display:grid;grid-template-columns:44px 1fr 92px;gap:8px;align-items:center;font-size:13px}
+.barrow .track{height:14px;background:var(--bg);border-radius:4px;overflow:hidden}
+.barrow .fill{height:100%;background:var(--accent);border-radius:4px}
+.barrow .fill.alt{background:var(--ok)}
+.barrow .v{text-align:right;font-family:var(--f-mono);font-size:12px;font-variant-numeric:tabular-nums}
+.dos{display:grid;gap:10px;margin-top:22px}
+.dcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:6px}
+.dcard h3{margin:0;font-size:16px}
+.dcard .kv{font-size:13.5px}
+.dcard .kv b{font-weight:600}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 
@@ -104,6 +125,8 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
     <div class="tabs" role="tablist" aria-label="Weergave">
       <button class="tab" role="tab" id="tab-acties" aria-selected="true" aria-controls="view-acties">Acties</button>
       <button class="tab" role="tab" id="tab-betalingen" aria-selected="false" aria-controls="view-betalingen">Betaalschema</button>
+      <button class="tab" role="tab" id="tab-financien" aria-selected="false" aria-controls="view-financien">Financiën</button>
+      <button class="tab" role="tab" id="tab-dossiers" aria-selected="false" aria-controls="view-dossiers">Dossiers</button>
     </div>
     <div id="view-acties-head">
     <div class="summary">
@@ -161,6 +184,8 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
     </div>
     <div class="status" id="status" aria-live="polite">Laden…</div>
   </header>
+  <main id="view-financien" hidden><div class="fin" id="fin"><div class="empty">Financieel overzicht laden…</div></div></main>
+  <main id="view-dossiers" hidden><div class="dos" id="dos"><div class="empty">Dossiers laden…</div></div></main>
   <main id="view-betalingen" hidden><div class="paygrid" id="paygrid"></div></main>
   <main id="board">
     <div class="empty" id="empty">Hier verschijnen je acties per plandag zodra de lijst geladen is. Vink een actie af en hij blijft afgevinkt, ook voor Claude.</div>
@@ -360,22 +385,83 @@ document.getElementById("payform").addEventListener("submit",async e=>{
   try{await db.collection("betalingen").add(doc);document.getElementById("payform").reset();setStatus("Betaling opgeslagen.")}
   catch(err){setStatus("Opslaan mislukt: "+(err&&err.message?err.message:"onbekende fout"))}finally{btn.disabled=false}
 });
+
+// ---------- Financiën & dossiers ----------
+let fin={}, dossiers=[];
+const eur0=n=>typeof n==="number"&&isFinite(n)?"€ "+Math.round(n).toLocaleString("nl-NL"):"–";
+function tableEl(head,rows,rightCols,totalRow){
+  const w=el("div","tblw"),tb=el("table","ftbl"),th=el("thead"),tr=el("tr");
+  head.forEach((h,i)=>{const c=el("th",rightCols.includes(i)?"r":null,h);tr.append(c)});th.append(tr);tb.append(th);
+  const body=el("tbody");
+  for(const r of rows){const row=el("tr");r.forEach((v,i)=>row.append(el("td",rightCols.includes(i)?"r":null,v==null?"":String(v))));body.append(row)}
+  if(totalRow){const row=el("tr","tot");totalRow.forEach((v,i)=>row.append(el("td",rightCols.includes(i)?"r":null,v==null?"":String(v))));body.append(row)}
+  tb.append(body);w.append(tb);return w;
+}
+function barsEl(rows,key,val,alt){
+  const max=Math.max(1,...rows.map(r=>+r[val]||0));const b=el("div","bars");
+  for(const r of rows){const row=el("div","barrow");row.append(el("span",null,r[key]));
+    const tr=el("div","track"),f=el("div","fill"+(alt?" alt":""));f.style.width=(100*(+r[val]||0)/max)+"%";tr.append(f);
+    row.append(tr,el("span","v",eur0(+r[val])));b.append(row)}
+  return b;
+}
+function section(title,sub,...kids){const s=el("section","fcard");s.append(el("h2",null,title));if(sub)s.append(el("p","sub",sub));kids.forEach(k=>s.append(k));return s}
+function renderFin(){
+  const box=document.getElementById("fin");box.replaceChildren();
+  if(!Object.keys(fin).length){box.append(el("div","empty",loaded?"Nog geen financieel overzicht opgeslagen.":"Laden…"));return}
+  const st=fin.standen&&fin.standen.rows||[];
+  if(st.length){
+    const tiles=el("div","summary");
+    for(const r of st){const s=el("div","stat");s.append(el("b","money",eur0(+r.bedrag)),el("small",null,r.post+" · "+fmt(r.peildatum)));tiles.append(s)}
+    box.append(section("Standen en schulden","Elke stand met de datum waarop hij klopte.",tiles,tableEl(["Post","Peildatum","Herkomst","Bedrag"],st.map(r=>[r.post,fmt(r.peildatum),r.toelichting,eur0(+r.bedrag)]),[3])));
+  }
+  const om=fin.omzet2026&&fin.omzet2026.rows||[];
+  if(om.length){
+    const pct=fin.belastingpot&&typeof fin.belastingpot.pct==="number"?fin.belastingpot.pct:0.25;
+    const last=om.slice(-3);
+    box.append(section("Ontvangen van klanten in 2026","Per maand incl. btw, uit het bankafschrift van KickSo t/m 29 nov. Betalingen, geen gefactureerde omzet. Totaal "+eur0(om.reduce((s,r)=>s+(+r.ontvangen||0),0))+".",barsEl(om,"maand","ontvangen")));
+    box.append(section("Belastingpot","Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing.",
+      tableEl(["Maand","Ontvangen incl. btw","Apart zetten"],last.map(r=>[r.maand,eur0(+r.ontvangen),eur0(Math.round(+r.ontvangen*pct))]),[1,2],["Totaal",eur0(last.reduce((s,r)=>s+(+r.ontvangen||0),0)),eur0(last.reduce((s,r)=>s+Math.round((+r.ontvangen||0)*pct),0))])));
+  }
+  const dl=fin.doel2027&&fin.doel2027.rows||[];
+  if(dl.length)box.append(section("Omzetdoel 2027","Per maand excl. btw: huidige klanten plus vier webinarklanten per maand, zonder opzeggingen. Totaal "+eur0(dl.reduce((s,r)=>s+(+r.doel||0),0))+".",barsEl(dl,"maand","doel",true)));
+  const pv=fin.prive2027&&fin.prive2027.rows||[];
+  if(pv.length){const tot=pv.reduce((s,r)=>s+(+r.budget||0),0);
+    box.append(section("Privébudget 2027","Plan om privé naar "+eur0(tot)+" per maand te gaan.",tableEl(["Post","Budget per maand"],pv.map(r=>[r.post,eur0(+r.budget)]),[1],["Totaal",eur0(tot)])))}
+  if(fin.bron&&fin.bron.tekst)box.append(el("p","sub",fin.bron.tekst));
+}
+function renderDos(){
+  const box=document.getElementById("dos");box.replaceChildren();
+  if(!dossiers.length){box.append(el("div","empty",loaded?"Nog geen dossiers.":"Laden…"));return}
+  dossiers.sort((a,b)=>(a.volgorde||0)-(b.volgorde||0));
+  for(const d of dossiers){
+    const c=el("article","dcard");c.append(el("h3",null,d.titel||d.id));
+    const m=el("div","meta");if(d.status)m.append(el("span","pill cat",d.status));if(d.datum)m.append(el("span","pill",fmt(d.datum)));c.append(m);
+    if(d.samenvatting)c.append(el("div","kv",d.samenvatting));
+    if(Array.isArray(d.punten)&&d.punten.length){const ul=el("ul","steps");d.punten.forEach(x=>ul.append(el("li",null,x)));c.append(ul)}
+    if(d.waar){const k=el("div","kv");k.append(el("b",null,"Waar: "),document.createTextNode(d.waar));c.append(k)}
+    if(d.volgende){const k=el("div","kv");k.append(el("b",null,"Volgende stap: "),document.createTextNode(d.volgende));c.append(k)}
+    box.append(c);
+  }
+}
+
 function showView(v){
-  const isPay=v==="betalingen";
-  document.getElementById("tab-acties").setAttribute("aria-selected",String(!isPay));
-  document.getElementById("tab-betalingen").setAttribute("aria-selected",String(isPay));
-  document.getElementById("view-acties-head").hidden=isPay;document.getElementById("board").hidden=isPay;
-  document.getElementById("view-betalingen-head").hidden=!isPay;document.getElementById("view-betalingen").hidden=!isPay;
+  const views=["acties","betalingen","financien","dossiers"];if(!views.includes(v))v="acties";
+  for(const x of views)document.getElementById("tab-"+x).setAttribute("aria-selected",String(x===v));
+  document.getElementById("view-acties-head").hidden=v!=="acties";document.getElementById("board").hidden=v!=="acties";
+  document.getElementById("view-betalingen-head").hidden=v!=="betalingen";document.getElementById("view-betalingen").hidden=v!=="betalingen";
+  document.getElementById("view-financien").hidden=v!=="financien";document.getElementById("view-dossiers").hidden=v!=="dossiers";
   try{localStorage.setItem("cockpit-view",v)}catch(e){}
 }
 document.getElementById("tab-acties").addEventListener("click",()=>showView("acties"));
 document.getElementById("tab-betalingen").addEventListener("click",()=>showView("betalingen"));
-try{if(location.hash==="#betalingen"||localStorage.getItem("cockpit-view")==="betalingen")showView("betalingen")}catch(e){}
+document.getElementById("tab-financien").addEventListener("click",()=>showView("financien"));
+document.getElementById("tab-dossiers").addEventListener("click",()=>showView("dossiers"));
+try{const h=location.hash.slice(1);showView(["betalingen","financien","dossiers"].includes(h)?h:(localStorage.getItem("cockpit-view")||"acties"))}catch(e){}
 
 (async()=>{
-  render();renderPays();
+  render();renderPays();renderFin();renderDos();
   db=await (window.claude?.use?.("db")??null);
-  if(!db){loaded=true;setStatus("Log in op claude.ai om je actielijst en betaalschema te zien.");render();renderPays();return}
+  if(!db){loaded=true;setStatus("Log in op claude.ai om je actielijst en betaalschema te zien.");render();renderPays();renderFin();renderDos();return}
   const timer=setTimeout(()=>setStatus("De lijst is nog niet bereikbaar; even geduld of herlaad later."),10000);
   db.collection("tasks").onSnapshot(snap=>{
     tasks=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -384,6 +470,8 @@ try{if(location.hash==="#betalingen"||localStorage.getItem("cockpit-view")==="be
     render();
   },err=>{clearTimeout(timer);loaded=true;setStatus("Lijst laden mislukt ("+(err&&err.code||"fout")+").");render()});
   db.collection("betalingen").onSnapshot(snap=>{pays=snap.docs.map(d=>({id:d.id,...d.data()}));renderPays()},err=>{setStatus("Betalingen laden mislukt ("+(err&&err.code||"fout")+").")});
+  db.collection("financien").onSnapshot(snap=>{fin={};for(const d of snap.docs)fin[d.id]=d.data();renderFin()},()=>{});
+  db.collection("dossiers").onSnapshot(snap=>{dossiers=snap.docs.map(d=>({id:d.id,...d.data()}));renderDos()},()=>{});
   db.collection("dagen").onSnapshot(snap=>{dagen={};for(const d of snap.docs)dagen[d.id]=d.data();render()},()=>{});
 })();
 </script>
