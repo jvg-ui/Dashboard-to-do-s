@@ -427,13 +427,13 @@ function renderFin(){
   const md=fin.model2027;
   if(md&&Array.isArray(md.scenarios)&&md.scenarios.length){
     const sel=Math.min(window.__scen||1,md.scenarios.length-1);
-    const sum=tableEl(["Scenario","Omzet 2027","Kosten 2027","Kasresultaat","Zonder aflossing belastingschuld","Laagste stand"],md.scenarios.map(s=>[s.naam,eur0(s.totaal.omzet),eur0(s.totaal.kosten),eur0(s.totaal.netto),eur0(s.totaal.netto_ex),eur0(s.totaal.dal)+" ("+s.totaal.dalmaand+")"]),[1,2,3,4,5]);
+    const sum=tableEl(["Scenario","Omzet 2027","Kosten 2027","Kasresultaat","Laagste bankstand","Bank eind dec"],md.scenarios.map(s=>[s.naam,eur0(s.totaal.omzet),eur0(s.totaal.kosten),eur0(s.totaal.netto),eur0(s.totaal.dal)+" ("+s.totaal.dalmaand+")",eur0(s.totaal.eindbank)]),[1,2,3,4,5]);
     const chips=el("div","filters");
     md.scenarios.forEach((s,i)=>{const b=el("button","chip",s.naam);b.type="button";b.setAttribute("aria-pressed",String(i===sel));b.addEventListener("click",()=>{window.__scen=i;renderFin()});chips.append(b)});
     const s=md.scenarios[sel];
-    const det=tableEl(["Maand","Omzet","Kosten","Netto","Cumulatief","Hires"],s.rows.map(r=>[r.maand,eur0(r.omzet),eur0(r.kosten),eur0(r.netto),eur0(r.cum),String(r.hires)]),[1,2,3,4,5]);
+    const det=tableEl(["Maand","Omzet","Kosten","Netto","Bankstand eind maand","Hires"],s.rows.map(r=>[r.maand,eur0(r.omzet),eur0(r.kosten),eur0(r.netto),eur0(r.bank),String(r.hires)]),[1,2,3,4,5]);
     const ul=el("ul","steps");(md.aannames||[]).forEach(a=>ul.append(el("li",null,a)));
-    box.append(section("Prognose 2027 met salarisverhoging, hires en webinar","Eigen berekening: omzet vanaf € 110.000 per maand excl. btw, kosten uit Tims kostenprognose. Kasresultaat over het jaar, per scenario. Laagste stand = diepste punt van het cumulatieve saldo (hoeveel buffer of financiering je nodig hebt).",sum,chips,el("p","sub",s.beschrijving),det,el("p","sub","Aannames:"),ul));
+    box.append(section("Prognose 2027 met salarisverhoging, hires en webinar","Eigen berekening: omzet vanaf € 110.000 per maand excl. btw, kosten uit Tims kostenprognose. Kasresultaat en bankstand per maand, per scenario. Startsaldo: banksaldo KickSo € 7.300 (29 nov 2026).",sum,chips,el("p","sub",s.beschrijving),det,el("p","sub","Aannames:"),ul));
   }
   const k27=fin.kosten2027;
   if(k27&&Array.isArray(k27.rows)&&k27.rows.length){
