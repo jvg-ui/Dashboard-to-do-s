@@ -73,13 +73,39 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
 .plan input{font:inherit;font-size:12.5px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
 .day.late h2{color:var(--crit)}
 .pill.own{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:4px}
+.tab{font:600 14px var(--f-body);background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:8px 14px;cursor:pointer}
+.tab[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.money{font-variant-numeric:tabular-nums}
+.paygrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:22px}
+.paycol{display:grid;gap:8px;align-content:start;min-width:0}
+.paycol h2{font-family:var(--f-display);font-size:19px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.paycol h2 small{font:500 13px var(--f-mono);color:var(--muted)}
+.pay{display:grid;grid-template-columns:auto 1fr auto;gap:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px}
+.pay[data-st="late"]{border-left-color:var(--crit)}
+.pay[data-st="soon"]{border-left-color:var(--warn)}
+.pay[data-st="adm"]{border-left-color:var(--muted)}
+.pay.paid{opacity:.55}
+.pay.paid .cred{text-decoration:line-through}
+.pay input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--ok);cursor:pointer}
+.pay .cred{font-weight:600}
+.pay .amt{font:600 15px var(--f-mono);white-space:nowrap;text-align:right}
+.pay .pb{min-width:0;display:grid;gap:5px}
+.pay .act{font-size:13.5px}
+.pill.adm{background:var(--bg);color:var(--muted)}
+.pill.paidp{background:var(--ok-soft);color:var(--ok);border-color:transparent}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 
 <div class="wrap">
   <header>
     <div class="eyebrow">KickSo · stand inbox 1 dec 2026</div>
-    <h1>Actielijst <span>Johan</span></h1>
+    <h1>Focus cockpit <span>Johan</span></h1>
+    <div class="tabs" role="tablist" aria-label="Weergave">
+      <button class="tab" role="tab" id="tab-acties" aria-selected="true" aria-controls="view-acties">Acties</button>
+      <button class="tab" role="tab" id="tab-betalingen" aria-selected="false" aria-controls="view-betalingen">Betaalschema</button>
+    </div>
+    <div id="view-acties-head">
     <div class="summary">
       <div class="stat"><b id="s-open">–</b><small>open acties</small></div>
       <div class="stat"><b id="s-hoog">–</b><small>hoge prioriteit</small></div>
@@ -106,12 +132,40 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
         <div class="full"><button class="btn" type="submit" id="a-submit">To-do opslaan</button></div>
       </form>
     </details>
-    <div class="status" id="status" aria-live="polite">Acties laden…</div>
+    </div>
+    <div id="view-betalingen-head" hidden>
+      <div class="summary">
+        <div class="stat"><b class="money" id="p-prive">–</b><small>privé nog te betalen</small></div>
+        <div class="stat"><b class="money" id="p-zak">–</b><small>zakelijk nog te betalen</small></div>
+        <div class="stat"><b class="money" id="p-late">–</b><small>vervaldatum verstreken</small></div>
+        <div class="stat"><b class="money" id="p-week">–</b><small>te betalen komende 7 dagen</small></div>
+      </div>
+      <div class="filters" role="group" aria-label="Filter betalingen">
+        <button class="chip pchip" data-pf="open" aria-pressed="true" id="pf-open">Nog te betalen</button>
+        <button class="chip pchip" data-pf="alles" aria-pressed="false" id="pf-alles">Alles incl. betaald</button>
+      </div>
+      <details class="add" id="padd">
+        <summary>＋ Betaling toevoegen</summary>
+        <form id="payform" autocomplete="off">
+          <label class="full">Aan wie?<input id="b-cred" required maxlength="80" placeholder="Bijv. Lease &amp; Co"></label>
+          <label>Bedrag (€)<input id="b-bedrag" type="number" step="0.01" min="0" inputmode="decimal"></label>
+          <label>Vervaldatum<input id="b-verval" type="date"></label>
+          <label>Ik betaal op<input id="b-plan" type="date"></label>
+          <label>Soort<select id="b-soort"><option value="zakelijk">zakelijk</option><option value="prive">privé</option></select></label>
+          <label>Entiteit<input id="b-ent" maxlength="40" placeholder="KickSo, Performative, JG Ventures, privé"></label>
+          <label>Factuurnummer<input id="b-fact" maxlength="40"></label>
+          <label class="full">Wat moet ik doen?<input id="b-actie" maxlength="200" placeholder="Bijv. betalen via betaallink in mail"></label>
+          <div class="full"><button class="btn" type="submit" id="b-submit">Betaling opslaan</button></div>
+        </form>
+      </details>
+    </div>
+    <div class="status" id="status" aria-live="polite">Laden…</div>
   </header>
+  <main id="view-betalingen" hidden><div class="paygrid" id="paygrid"></div></main>
   <main id="board">
     <div class="empty" id="empty">Hier verschijnen je acties per plandag zodra de lijst geladen is. Vink een actie af en hij blijft afgevinkt, ook voor Claude.</div>
   </main>
-  <footer>Bron: KickSo-mailbox (inbox, verzonden items) en agenda, plus je eigen to-do's. Afvinken, plannen en toevoegen wordt opgeslagen; Claude leest de stand terug.</footer>
+  <footer>Bron: KickSo-mailbox (inbox, verzonden items) en agenda, plus je eigen to-do's en betalingen. Afvinken, plannen en toevoegen wordt opgeslagen; Claude leest de stand terug.</footer>
 </div>
 
 <script>
@@ -237,10 +291,91 @@ document.getElementById("addform").addEventListener("submit",async e=>{
   finally{btn.disabled=false}
 });
 
+// ---------- Betaalschema ----------
+let pays=[], pfilter="open";
+const eur=n=>typeof n==="number"&&isFinite(n)?"€ "+n.toLocaleString("nl-NL",{minimumFractionDigits:2,maximumFractionDigits:2}):"bedrag onbekend";
+const addDays=(k,n)=>{const [y,m,d]=k.split("-").map(Number);return iso(new Date(y,m-1,d+n))};
+const WEEK=addDays(TODAY,7);
+function pState(p){if(p.status==="betaald")return"paid";const due=isDate(p.vervaldatum)?p.vervaldatum:null;
+  if(due&&due<TODAY)return"late";if(due&&due<=WEEK)return"soon";if(p.status==="bij-administratie")return"adm";return"open"}
+const sum=a=>a.reduce((s,p)=>s+(typeof p.bedrag==="number"?p.bedrag:0),0);
+function renderPays(){
+  const open=pays.filter(p=>p.status!=="betaald");
+  const unk=a=>a.some(p=>typeof p.bedrag!=="number")?" +?":"";
+  const pr=open.filter(p=>p.soort==="prive"),zk=open.filter(p=>p.soort!=="prive");
+  document.getElementById("p-prive").textContent=eur(sum(pr))+unk(pr);
+  document.getElementById("p-zak").textContent=eur(sum(zk))+unk(zk);
+  const late=open.filter(p=>pState(p)==="late");document.getElementById("p-late").textContent=eur(sum(late))+unk(late);
+  const wk=open.filter(p=>{const d=isDate(p.betaaldag)?p.betaaldag:p.vervaldatum;return !isDate(d)||d<=WEEK});
+  document.getElementById("p-week").textContent=eur(sum(wk))+unk(wk);
+  const g=document.getElementById("paygrid");g.replaceChildren();
+  for(const [soort,label] of [["prive","Privé"],["zakelijk","Zakelijk"]]){
+    let list=pays.filter(p=>(soort==="prive")===(p.soort==="prive"));
+    if(pfilter==="open")list=list.filter(p=>p.status!=="betaald");
+    const order={late:0,soon:1,open:2,adm:3,paid:4};
+    list.sort((a,b)=>(order[pState(a)]-order[pState(b)])||String(a.betaaldag||a.vervaldatum||"9").localeCompare(String(b.betaaldag||b.vervaldatum||"9")));
+    const col=el("section","paycol");const h=el("h2",null,label);
+    const o=list.filter(p=>p.status!=="betaald");h.append(el("small","money",o.length+" open · "+eur(sum(o))+unk(o)));col.append(h);
+    if(!list.length)col.append(el("div","empty",loaded?"Geen openstaande betalingen.":"Betalingen laden…"));
+    for(const p of list)col.append(payCard(p));
+    g.append(col);
+  }
+}
+function payCard(p){
+  const st=pState(p);const c=el("article","pay"+(st==="paid"?" paid":""));c.dataset.st=st;
+  const cb=document.createElement("input");cb.type="checkbox";cb.id="p-"+p.id;cb.checked=st==="paid";cb.setAttribute("aria-label","Betaald: "+p.crediteur);
+  cb.addEventListener("change",()=>savePay(p,cb.checked?{status:"betaald",betaaldAt:new Date().toISOString()}:{status:"open",betaaldAt:null}));
+  const b=el("div","pb");const lab=el("label","cred",p.crediteur);lab.htmlFor=cb.id;b.append(lab);
+  const m=el("div","meta");
+  if(p.entiteit)m.append(el("span","pill cat",p.entiteit));
+  if(isDate(p.vervaldatum))m.append(el("span","pill "+(st==="late"?"late":"dl"),(st==="late"?"te laat · ":"vervalt ")+fmt(p.vervaldatum)));
+  if(p.factuur)m.append(el("span","pill","factuur "+p.factuur));
+  if(p.status==="bij-administratie")m.append(el("span","pill adm","bij administratie/Tim"));
+  if(st==="paid")m.append(el("span","pill paidp","betaald"+(p.betaaldAt?" "+new Date(p.betaaldAt).toLocaleDateString("nl-NL",{day:"numeric",month:"short"}):"")));
+  b.append(m);
+  if(p.actie)b.append(el("div","act",p.actie));
+  if(p.bron)b.append(el("div","ctx","Bron: "+p.bron));
+  if(st!=="paid"){
+    const pl=el("div","plan");pl.append(el("span",null,"Ik betaal op:"));
+    const di=document.createElement("input");di.type="date";di.id="pd-"+p.id;di.value=isDate(p.betaaldag)?p.betaaldag:"";di.setAttribute("aria-label","Betaaldag "+p.crediteur);
+    di.addEventListener("change",()=>{if(isDate(di.value))savePay(p,{betaaldag:di.value})});pl.append(di);
+    if(p.status!=="bij-administratie"){const ba=el("button","btn ghost","Doorgezet naar Tim");ba.type="button";ba.addEventListener("click",()=>savePay(p,{status:"bij-administratie"}));pl.append(ba)}
+    b.append(pl);
+  }
+  c.append(cb,b,el("div","amt",typeof p.bedrag==="number"?eur(p.bedrag):"–"));return c;
+}
+async function savePay(p,patch){
+  const prev={};for(const k in patch)prev[k]=p[k];Object.assign(p,patch);renderPays();
+  if(!db){setStatus("Opslaan lukt hier niet (niet ingelogd).");return}
+  try{await db.doc("betalingen/"+p.id).update(patch)}catch(e){Object.assign(p,prev);renderPays();setStatus("Niet opgeslagen: "+(e&&e.message?e.message:"onbekende fout"))}
+}
+document.querySelectorAll(".pchip").forEach(b=>b.addEventListener("click",()=>{pfilter=b.dataset.pf;document.querySelectorAll(".pchip").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));renderPays()}));
+document.getElementById("payform").addEventListener("submit",async e=>{
+  e.preventDefault();const v=id=>document.getElementById(id).value.trim();
+  const cred=v("b-cred");if(!cred)return;if(!db){setStatus("Toevoegen lukt alleen als je bent ingelogd.");return}
+  const doc={crediteur:cred,soort:v("b-soort")||"zakelijk",status:"open",eigen:true,createdAt:new Date().toISOString()};
+  const bd=parseFloat(v("b-bedrag"));if(isFinite(bd))doc.bedrag=bd;
+  for(const [k,id] of [["vervaldatum","b-verval"],["betaaldag","b-plan"],["entiteit","b-ent"],["factuur","b-fact"],["actie","b-actie"]]){const x=v(id);if(x)doc[k]=x}
+  const btn=document.getElementById("b-submit");btn.disabled=true;
+  try{await db.collection("betalingen").add(doc);document.getElementById("payform").reset();setStatus("Betaling opgeslagen.")}
+  catch(err){setStatus("Opslaan mislukt: "+(err&&err.message?err.message:"onbekende fout"))}finally{btn.disabled=false}
+});
+function showView(v){
+  const isPay=v==="betalingen";
+  document.getElementById("tab-acties").setAttribute("aria-selected",String(!isPay));
+  document.getElementById("tab-betalingen").setAttribute("aria-selected",String(isPay));
+  document.getElementById("view-acties-head").hidden=isPay;document.getElementById("board").hidden=isPay;
+  document.getElementById("view-betalingen-head").hidden=!isPay;document.getElementById("view-betalingen").hidden=!isPay;
+  try{localStorage.setItem("cockpit-view",v)}catch(e){}
+}
+document.getElementById("tab-acties").addEventListener("click",()=>showView("acties"));
+document.getElementById("tab-betalingen").addEventListener("click",()=>showView("betalingen"));
+try{if(location.hash==="#betalingen"||localStorage.getItem("cockpit-view")==="betalingen")showView("betalingen")}catch(e){}
+
 (async()=>{
-  render();
+  render();renderPays();
   db=await (window.claude?.use?.("db")??null);
-  if(!db){loaded=true;setStatus("Log in op claude.ai om je actielijst te zien, af te vinken en to-do's toe te voegen.");render();return}
+  if(!db){loaded=true;setStatus("Log in op claude.ai om je actielijst en betaalschema te zien.");render();renderPays();return}
   const timer=setTimeout(()=>setStatus("De lijst is nog niet bereikbaar; even geduld of herlaad later."),10000);
   db.collection("tasks").onSnapshot(snap=>{
     tasks=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -248,6 +383,7 @@ document.getElementById("addform").addEventListener("submit",async e=>{
     if(!snap.metadata.fromCache){clearTimeout(timer);setStatus("")}
     render();
   },err=>{clearTimeout(timer);loaded=true;setStatus("Lijst laden mislukt ("+(err&&err.code||"fout")+").");render()});
+  db.collection("betalingen").onSnapshot(snap=>{pays=snap.docs.map(d=>({id:d.id,...d.data()}));renderPays()},err=>{setStatus("Betalingen laden mislukt ("+(err&&err.code||"fout")+").")});
   db.collection("dagen").onSnapshot(snap=>{dagen={};for(const d of snap.docs)dagen[d.id]=d.data();render()},()=>{});
 })();
 </script>
