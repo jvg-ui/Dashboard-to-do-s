@@ -115,6 +115,12 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
 .dcard h3{margin:0;font-size:16px}
 .dcard .kv{font-size:13.5px}
 .dcard .kv b{font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:3px;background:var(--surface)}
+.kpi[data-s="ok"]{border-left-color:var(--ok)}.kpi[data-s="warn"]{border-left-color:var(--warn)}.kpi[data-s="bad"]{border-left-color:var(--crit)}
+.kpi b{font:600 20px var(--f-mono);font-variant-numeric:tabular-nums}
+.kpi small{font-size:12.5px;color:var(--muted)}
+.kpi .adv{font-size:13px}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
 
@@ -184,7 +190,25 @@ footer{margin-top:40px;font-size:12.5px;color:var(--muted)}
     </div>
     <div class="status" id="status" aria-live="polite">Laden…</div>
   </header>
-  <main id="view-financien" hidden><div class="fin" id="fin"><div class="empty">Financieel overzicht laden…</div></div></main>
+  <main id="view-financien" hidden>
+    <details class="add" id="wadd" style="margin-top:18px">
+      <summary>＋ Weekcijfers invullen (elke vrijdag, ± 5 min)</summary>
+      <form id="weekform" autocomplete="off">
+        <label>Week (maandag)<input id="w-datum" type="date" required></label>
+        <label>Banksaldo KickSo (€)<input id="w-bank" type="number" step="1"></label>
+        <label>Saldo belastingpot (€)<input id="w-pot" type="number" step="1"></label>
+        <label>Ontvangen deze week, excl. btw (€)<input id="w-ontv" type="number" step="1"></label>
+        <label>Getekende maandomzet (MRR) excl. btw (€)<input id="w-mrr" type="number" step="1"></label>
+        <label>Uitgaven deze week (€)<input id="w-uitg" type="number" step="1"></label>
+        <label>Ads-uitgaven webinar deze week (€)<input id="w-ads" type="number" step="1"></label>
+        <label>Nieuwe webinarleads deze week<input id="w-leads" type="number" step="1" min="0"></label>
+        <label>Nieuwe klanten deze week<input id="w-klant" type="number" step="1" min="0"></label>
+        <label>Declarabele uren team deze week<input id="w-uren" type="number" step="0.5" min="0"></label>
+        <label class="full">Notitie<input id="w-not" maxlength="200"></label>
+        <div class="full"><button class="btn" type="submit" id="w-submit">Weekcijfers opslaan</button></div>
+      </form>
+    </details>
+    <div class="fin" id="fin"><div class="empty">Financieel overzicht laden…</div></div></main>
   <main id="view-dossiers" hidden><div class="dos" id="dos"><div class="empty">Dossiers laden…</div></div></main>
   <main id="view-betalingen" hidden><div class="paygrid" id="paygrid"></div></main>
   <main id="board">
@@ -463,6 +487,7 @@ function renderFin(){
   if(pv.length){const tot=pv.reduce((s,r)=>s+(+r.budget||0),0);
     box.append(section("Privébudget 2027","Plan om privé naar "+eur0(tot)+" per maand te gaan.",tableEl(["Post","Budget per maand"],pv.map(r=>[r.post,eur0(+r.budget)]),[1],["Totaal",eur0(tot)])))}
   if(fin.bron&&fin.bron.tekst)box.append(el("p","sub",fin.bron.tekst));
+  renderSturen(box);
 }
 function renderDos(){
   const box=document.getElementById("dos");box.replaceChildren();
@@ -478,6 +503,63 @@ function renderDos(){
     box.append(c);
   }
 }
+
+
+// ---------- Sturen per week ----------
+let weeks=[];
+const monthIdx=k=>+k.split("-")[1]-1;
+function planFor(dateKey){
+  const md=fin.model2027;if(!md||!md.scenarios)return null;
+  const s=md.scenarios.find(x=>x.naam&&x.naam.startsWith("2"))||md.scenarios[0];
+  const y=+dateKey.slice(0,4);if(y!==2027)return {omzet:110000,bank:null,hires:0,naam:s.naam};
+  const r=s.rows[monthIdx(dateKey)];return {omzet:r.omzet,bank:r.bank,hires:r.hires,naam:s.naam};
+}
+function kpi(label,val,status,sub,adv){const k=el("div","kpi");k.dataset.s=status;k.append(el("small",null,label),el("b",null,val));if(sub)k.append(el("small",null,sub));if(adv)k.append(el("div","adv",adv));return k}
+function renderSturen(box){
+  const ws=[...weeks].sort((a,b)=>String(a.datum).localeCompare(String(b.datum)));
+  const s=el("section","fcard");s.append(el("h2",null,"Sturen per week"));
+  if(!ws.length){s.append(el("p","sub","Nog geen weekcijfers. Vul bovenaan 'Weekcijfers invullen' in; de stuurcijfers verschijnen hier met groen, oranje of rood ten opzichte van het plan (scenario 2)."));box.prepend(s);return}
+  const last=ws[ws.length-1];const plan=planFor(last.datum);const num=v=>typeof v==="number"&&isFinite(v);
+  s.append(el("p","sub","Laatste week: "+fmt(last.datum)+". Plan = "+(plan?plan.naam:"scenario 2")+"."));
+  const g=el("div","kpis");
+  // 1 bank
+  if(num(last.bank)){const pb=plan&&num(plan.bank)?plan.bank:null;const st=last.bank<0?"bad":(pb!=null&&last.bank<pb*0.9?"warn":"ok");
+    g.append(kpi("Banksaldo KickSo",eur0(last.bank),st,pb!=null?"Plan eind maand: "+eur0(pb):"Geen plan voor deze maand",st==="bad"?"Onder nul: betalingen uitstellen en debiteuren nabellen.":st==="warn"?"Achter op plan: uitgaven en hires afremmen.":null))}
+  // 2 MRR
+  if(num(last.mrr)){const doel=plan?plan.omzet:110000;const st=last.mrr<110000?"bad":(last.mrr<doel?"warn":"ok");
+    g.append(kpi("Getekende maandomzet",eur0(last.mrr),st,"Minimum € 110.000 · plan deze maand "+eur0(doel),st==="bad"?"Onder de € 110.000: geen nieuwe hires, eerst verkopen.":null))}
+  // 3 belastingpot
+  if(num(last.pot)){const om=(fin.omzet2026&&fin.omzet2026.rows)||[];const MNS=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];const vanaf=(fin.belastingpot&&fin.belastingpot.vanaf)||"okt";const pct=(fin.belastingpot&&fin.belastingpot.pct)||0.25;
+    let need=om.filter(r=>MNS.indexOf(r.maand)>=MNS.indexOf(vanaf)).reduce((a,r)=>a+(+r.ontvangen||0)*pct,0);
+    need+=ws.filter(w=>String(w.datum)>="2026-12-01"&&num(w.ontvangen)).reduce((a,w)=>a+w.ontvangen*1.21*pct,0);
+    const st=last.pot>=need?"ok":(last.pot>=need*0.8?"warn":"bad");
+    g.append(kpi("Belastingpot",eur0(last.pot),st,"Nodig: "+eur0(need)+" ("+Math.round(pct*100)+"% van ontvangsten vanaf "+vanaf+")",st!=="ok"?"Bijstorten: "+eur0(need-last.pot)+".":null))}
+  // 4 CAC
+  const ads=ws.reduce((a,w)=>a+(num(w.ads)?w.ads:0),0),kl=ws.reduce((a,w)=>a+(num(w.klanten)?w.klanten:0),0),ld=ws.reduce((a,w)=>a+(num(w.leads)?w.leads:0),0);
+  if(ads>0){const cac=kl?ads/kl:null;const st=cac==null?(ads>4000?"bad":"warn"):(cac<=1000?"ok":cac<=2000?"warn":"bad");
+    g.append(kpi("Webinar: kosten per klant",cac==null?"nog geen klant":eur0(cac),st,eur0(ads)+" ads · "+ld+" leads · "+kl+" klanten",st==="bad"?"Boven € 2.000 per klant: ads bijsturen of pauzeren (beslismoment eind februari).":null))}
+  // 5 hire trigger
+  if(num(last.mrr)){const mag=Math.max(0,Math.floor((last.mrr-110000)/20000));const gepland=plan?plan.hires:0;const st=mag>=gepland?"ok":"warn";
+    g.append(kpi("Hires: ruimte volgens omzet",mag+" van "+gepland+" gepland",st,"Vuistregel: per € 20.000 extra omzet boven € 110.000 één specialist",st==="warn"?"Volgende hire nog niet starten: omzet ligt achter op het plan.":"Omzet laat de geplande hires toe."))}
+  // 6 bezetting
+  if(num(last.uren)){const fte=4.6+(plan?plan.hires:0);const cap=fte*32*0.8;const pc=last.uren/cap;const st=pc>0.95?"warn":pc<0.65?"warn":"ok";
+    g.append(kpi("Bezetting team",Math.round(pc*100)+"%",st,last.uren+" declarabele uur · capaciteit ca. "+Math.round(cap)+" uur ("+fte.toFixed(1)+" fte)",pc>0.95?"Team zit vol: hire naar voren halen als de omzet het toelaat.":pc<0.65?"Lage bezetting: geen nieuwe hire.":null))}
+  s.append(g);
+  const rows=ws.slice(-8).reverse().map(w=>[fmt(w.datum),num(w.bank)?eur0(w.bank):"–",num(w.mrr)?eur0(w.mrr):"–",num(w.ontvangen)?eur0(w.ontvangen):"–",num(w.uitgaven)?eur0(w.uitgaven):"–",num(w.ads)?eur0(w.ads):"–",(num(w.leads)?w.leads:"–")+" / "+(num(w.klanten)?w.klanten:"–"),num(w.uren)?String(w.uren):"–"]);
+  s.append(tableEl(["Week","Bank","MRR","Ontvangen","Uitgaven","Ads","Leads / klanten","Uren"],rows,[1,2,3,4,5]));
+  box.prepend(s);
+}
+document.getElementById("weekform").addEventListener("submit",async e=>{
+  e.preventDefault();const v=id=>document.getElementById(id).value.trim();
+  const datum=v("w-datum");if(!isDate(datum))return;if(!db){setStatus("Opslaan lukt alleen als je bent ingelogd.");return}
+  const doc={datum,updatedAt:new Date().toISOString()};
+  for(const [k,id] of [["bank","w-bank"],["pot","w-pot"],["ontvangen","w-ontv"],["mrr","w-mrr"],["uitgaven","w-uitg"],["ads","w-ads"],["leads","w-leads"],["klanten","w-klant"],["uren","w-uren"]]){const x=parseFloat(v(id));if(isFinite(x))doc[k]=x}
+  const n=v("w-not");if(n)doc.notitie=n;
+  const btn=document.getElementById("w-submit");btn.disabled=true;
+  try{await db.doc("weekcijfers/"+datum).set(doc);setStatus("Weekcijfers van "+fmt(datum)+" opgeslagen.")}
+  catch(err){setStatus("Opslaan mislukt: "+(err&&err.message?err.message:"onbekende fout"))}finally{btn.disabled=false}
+});
+(()=>{const d=new Date();const day=(d.getDay()+6)%7;d.setDate(d.getDate()-day);document.getElementById("w-datum").value=iso(d)})();
 
 function showView(v){
   const views=["acties","betalingen","financien","dossiers"];if(!views.includes(v))v="acties";
@@ -507,6 +589,7 @@ try{const h=location.hash.slice(1);showView(["betalingen","financien","dossiers"
   db.collection("betalingen").onSnapshot(snap=>{pays=snap.docs.map(d=>({id:d.id,...d.data()}));renderPays()},err=>{setStatus("Betalingen laden mislukt ("+(err&&err.code||"fout")+").")});
   db.collection("financien").onSnapshot(snap=>{fin={};for(const d of snap.docs)fin[d.id]=d.data();renderFin()},()=>{});
   db.collection("dossiers").onSnapshot(snap=>{dossiers=snap.docs.map(d=>({id:d.id,...d.data()}));renderDos()},()=>{});
+  db.collection("weekcijfers").onSnapshot(snap=>{weeks=snap.docs.map(d=>({id:d.id,...d.data()}));renderFin()},()=>{});
   db.collection("dagen").onSnapshot(snap=>{dagen={};for(const d of snap.docs)dagen[d.id]=d.data();render()},()=>{});
 })();
 </script>
