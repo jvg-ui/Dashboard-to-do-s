@@ -433,7 +433,7 @@ function renderFin(){
     const s=md.scenarios[sel];
     const det=tableEl(["Maand","Omzet","Kosten","Netto","Cumulatief","Hires"],s.rows.map(r=>[r.maand,eur0(r.omzet),eur0(r.kosten),eur0(r.netto),eur0(r.cum),String(r.hires)]),[1,2,3,4,5]);
     const ul=el("ul","steps");(md.aannames||[]).forEach(a=>ul.append(el("li",null,a)));
-    box.append(section("Prognose 2027 met salarisverhoging, hires en webinar","Eigen berekening op basis van Tims prognose. Kasresultaat over het jaar, per scenario. Laagste stand = diepste punt van het cumulatieve saldo (hoeveel buffer of financiering je nodig hebt).",sum,chips,el("p","sub",s.beschrijving),det,el("p","sub","Aannames:"),ul));
+    box.append(section("Prognose 2027 met salarisverhoging, hires en webinar","Eigen berekening: omzet vanaf € 110.000 per maand excl. btw, kosten uit Tims kostenprognose. Kasresultaat over het jaar, per scenario. Laagste stand = diepste punt van het cumulatieve saldo (hoeveel buffer of financiering je nodig hebt).",sum,chips,el("p","sub",s.beschrijving),det,el("p","sub","Aannames:"),ul));
   }
   const k27=fin.kosten2027;
   if(k27&&Array.isArray(k27.rows)&&k27.rows.length){
