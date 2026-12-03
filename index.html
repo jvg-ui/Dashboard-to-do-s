@@ -457,11 +457,12 @@ function section(title,sub,...kids){const s=el("section","fcard");s.append(el("h
 function renderFin(){
   const box=document.getElementById("fin");box.replaceChildren();
   if(!Object.keys(fin).length){box.append(el("div","empty",loaded?"Nog geen financieel overzicht opgeslagen.":"Laden…"));return}
+  let secStand=null,secOntv=null;
   const st=fin.standen&&fin.standen.rows||[];
   if(st.length){
     const tiles=el("div","summary");
     for(const r of st){const s=el("div","stat");s.append(el("b","money",eur0(+r.bedrag)),el("small",null,r.post+" · "+fmt(r.peildatum)));tiles.append(s)}
-    box.append(section("Standen en schulden","Elke stand met de datum waarop hij klopte.",tiles,tableEl(["Post","Peildatum","Herkomst","Bedrag"],st.map(r=>[r.post,fmt(r.peildatum),r.toelichting,eur0(+r.bedrag)]),[3])));
+    secStand=(section("Standen en schulden","Elke stand met de datum waarop hij klopte.",tiles,tableEl(["Post","Peildatum","Herkomst","Bedrag"],st.map(r=>[r.post,fmt(r.peildatum),r.toelichting,eur0(+r.bedrag)]),[3])));
   }
   const om=fin.omzet2026&&fin.omzet2026.rows||[];
   if(om.length){
@@ -469,7 +470,7 @@ function renderFin(){
     const MNS=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
     const vanaf=fin.belastingpot&&fin.belastingpot.vanaf||"okt";
     const last=om.filter(r=>MNS.indexOf(r.maand)>=MNS.indexOf(vanaf));
-    box.append(section("Ontvangen van klanten in 2026","Per maand incl. btw, uit het bankafschrift van KickSo t/m 29 nov. Betalingen, geen gefactureerde omzet. Totaal "+eur0(om.reduce((s,r)=>s+(+r.ontvangen||0),0))+".",barsEl(om,"maand","ontvangen")));
+    secOntv=(section("Ontvangen van klanten in 2026","Per maand incl. btw, uit het bankafschrift van KickSo t/m 29 nov. Betalingen, geen gefactureerde omzet. Totaal "+eur0(om.reduce((s,r)=>s+(+r.ontvangen||0),0))+".",barsEl(om,"maand","ontvangen")));
     box.append(section("Belastingpot vanaf "+vanaf,"Vuistregel: "+Math.round(pct*100)+"% van elke klantbetaling apart zetten voor btw en loonheffing. Telt vanaf "+vanaf+": de btw over Q4 (okt–dec) moet eind januari betaald worden.",
       tableEl(["Maand","Ontvangen incl. btw","Apart zetten"],last.map(r=>[r.maand,eur0(+r.ontvangen),eur0(Math.round(+r.ontvangen*pct))]),[1,2],["Totaal",eur0(last.reduce((s,r)=>s+(+r.ontvangen||0),0)),eur0(last.reduce((s,r)=>s+Math.round((+r.ontvangen||0)*pct),0))])));
   }
@@ -511,6 +512,8 @@ function renderFin(){
   const pv=fin.prive2027&&fin.prive2027.rows||[];
   if(pv.length){const tot=pv.reduce((s,r)=>s+(+r.budget||0),0);
     box.append(section("Privébudget 2027","Plan om privé naar "+eur0(tot)+" per maand te gaan.",tableEl(["Post","Budget per maand"],pv.map(r=>[r.post,eur0(+r.budget)]),[1],["Totaal",eur0(tot)])))}
+  if(secStand)box.append(secStand);
+  if(secOntv)box.append(secOntv);
   if(fin.bron&&fin.bron.tekst)box.append(el("p","sub",fin.bron.tekst));
   renderSturen(box);
 }
